@@ -146,6 +146,13 @@ in
         description = "SOPS-Nix secret storing the password hash for the recovery user";
       };
 
+      luksRecovery = mkOption {
+        type    = str;
+        default = host + "-luks";
+        example = "hostname-luks";
+        description = "SOPS-Nix secret storing a TPM LUKS unlock key";
+      };
+
       ssh = mkOption {
         type = str;
         default = host + "-ssh";
@@ -194,6 +201,12 @@ in
       defaultSopsFile = lib.mkDefault "${inputs.secrets}/${host}.yaml";
 
       secrets = {
+
+        ${secretsName.luksRecovery} = {
+          mode = "0400";
+          owner = "root";
+          group = "root";
+        };
 
         ${secretsName.ssh} = mkForce {
           mode = "0400";
