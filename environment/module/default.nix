@@ -528,7 +528,7 @@ in
             if config.system.nixos.variant_id == "test" then
               "https://idm.example.invalid"
             else
-              "https://${readFile "${inputs.secrets}/swallow/kanidm-cert-domain"}";
+              "https://${readFile "${inputs.secrets}/container/kanidm/kanidm-cert-domain"}";
         };
 
         unix = {

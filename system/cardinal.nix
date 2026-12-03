@@ -55,6 +55,12 @@
       };
     };
 
+    networking.nat = {
+      enable = true;
+      internalInterfaces = [ "ve-*" ];
+      externalInterface = "tailscale0";
+    };
+
     # a bad workaround
     # systemd-sysctl & systemd-modules-load sometimes race after initrd switches root causing
     # nvidia-uvm module to not load and leaving kernel params unset. Seems

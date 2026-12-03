@@ -1,4 +1,5 @@
 {
+  config,
   inputs,
   lib,
   pkgs,
@@ -9,13 +10,40 @@
 
   config = {
 
-    environment.persistence."/persist".directories = [
-      "/var/lib/nixos-containers"
-    ];
+    users = {
+      groups = {
+        "vu-minecraft-root".gid = 1966080;
+        "vu-minecraft-minecraft".gid = 1967079; # container gid 999
+      };
+      users = {
+        "vu-minecraft-root" = {
+          isNormalUser = true;
+          uid = 1966080;
+          group = "vu-minecraft-root";
+          shell = pkgs.shadow;
+          home = "/var/empty";
+        };
+        "vu-minecraft-minecraft" = {
+          isNormalUser = true;
+          uid = 1967079; # container uid 999
+          group = "vu-minecraft-minecraft";
+          shell = pkgs.shadow;
+          home = "/var/empty";
+        };
+      };
+    };
 
     systemd.network.networks."40-ve-minecraft" = {
       matchConfig.Name = "ve-minecraft";
-      address = [ "172.16.2.1/24" ];
+      addresses = [{
+        Address = "172.16.30.0/31";
+        Peer = "172.16.30.1/31";
+        Broadcast = false;
+      }];
+      networkConfig = {
+        LinkLocalAddressing = "no";
+        IPv6AcceptRA = "no";
+      };
     };
 
     networking = {
@@ -23,34 +51,34 @@
         allowedTCPPorts = [ 25565 ];
         allowedUDPPorts = [ 19132 ];
       };
-      nat = {
-        enable = true;
-        internalInterfaces = [ "ve-*" ];
-        externalInterface = "enp1s0";
-        enableIPv6 = true;
-        forwardPorts = [
-          {
-            sourcePort = 25565;
-            proto = "tcp";
-            destination = "172.16.2.2:25565";
-          }
-          {
-            sourcePort = 19132;
-            proto = "udp";
-            destination = "172.16.2.2:19132";
-          }
-        ];
-      };
+      nat.forwardPorts = [
+        {
+          sourcePort = 25565;
+          proto = "tcp";
+          destination = "172.16.30.1:25565";
+        }
+        {
+          sourcePort = 19132;
+          proto = "udp";
+          destination = "172.16.30.1:19132";
+        }
+      ];
     };
 
     containers.minecraft = {
       autoStart = true;
-      privateUsers = "pick";
+      ephemeral = true;
+      privateUsers = 1966080;
+      extraFlags = [ "--private-users-ownership=map" ];
       privateNetwork = true;
-      hostAddress = "172.16.2.1";
-      localAddress = "172.16.2.2";
-      hostAddress6 = "fc00::1";
-      localAddress6 = "fc00::2";
+      hostAddress = "172.16.30.0";
+      localAddress = "172.16.30.1";
+
+      bindMounts."minecraft-data" = {
+        hostPath = "/srv/minecraft";
+        mountPoint = "/srv/minecraft";
+        isReadOnly = false;
+      };
 
       config = { ... }: {
 
@@ -59,18 +87,15 @@
           inputs.nix-minecraft.nixosModules.minecraft-servers
         ];
 
-        system.stateVersion = "26.05";
+        nixpkgs.overlays = [ inputs.nix-minecraft.overlay ];
+
+        system.stateVersion = config.system.nixos.release;
 
         networking = {
           firewall.allowedTCPPorts = [ 25565 ];
           firewall.allowedUDPPorts = [ 19132 ];
-
-          # Use systemd-resolved inside the container
-          # Workaround for bug https://github.com/NixOS/nixpkgs/issues/162686
-          useHostResolvConf = lib.mkForce false;
+          useHostResolvConf = lib.mkForce false; # https://github.com/NixOS/nixpkgs/issues/162686
         };
-
-        nixpkgs.overlays = [ inputs.nix-minecraft.overlay ];
 
         services = {
           resolved.enable = true;
@@ -92,7 +117,7 @@
                 view-distance = 24;
                 level-seed = "7565202949052331104";
               };
-              # This does not automatically regenerate /var/lib/nixos-containers/minecraft/papermc/whitelist.json
+              # This does not automatically regenerate /srv/minecraft/papermc/whitelist.json
               whitelist = {
                 user00 = "7653dfe3-f373-431a-941d-9cc4a0f192dc";
                 user01 = "00000000-0000-0000-0009-01f5239d7633"; # Use https://cxkes.me/xbox/xuid hex for bedrock names

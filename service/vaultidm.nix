@@ -14,8 +14,8 @@ let
 
   secrets = config.sops.secrets;
 
-  kanidmDomain = readFile "${inputs.secrets}/${config.networking.hostName}/kanidm-cert-domain";
-  vaultwardenDomain = readFile "${inputs.secrets}/${config.networking.hostName}/vaultwarden-cert-domain";
+  kanidmDomain = readFile "${inputs.secrets}/container/kanidm/kanidm-cert-domain";
+  vaultwardenDomain = readFile "${inputs.secrets}/container/vaultwarden/vaultwarden-cert-domain";
 
 in
 {
@@ -25,13 +25,13 @@ in
     sops.secrets = {
       "cnt-kanidm-age" = {
         mode = "0400";
-        owner = "kanidm-root";
-        group = "kanidm-root";
+        owner = "vu-kanidm-root";
+        group = "vu-kanidm-root";
       };
       "cnt-vaultwarden-age" = {
         mode = "0400";
-        owner = "vaultwarden-root";
-        group = "vaultwarden-root";
+        owner = "vu-vaultwarden-root";
+        group = "vu-vaultwarden-root";
       };
       "kanidm-cert-env" = {
         mode = "0400";
@@ -51,53 +51,53 @@ in
 
     users = {
       groups = {
-        "caddy-root".gid = 524288;
-        "caddy-caddy".gid = 524527; # container gid 239
-        "kanidm-root".gid = 589824;
-        "kanidm-kanidm".gid = 590823; # container gid 999
-        "vaultwarden-root".gid = 655360;
-        "vaultwarden-vaultwarden".gid = 656356; # container gid 996
+        "vu-caddy-root".gid = 524288;
+        "vu-caddy-caddy".gid = 524527; # container gid 239
+        "vu-kanidm-root".gid = 589824;
+        "vu-kanidm-kanidm".gid = 590823; # container gid 999
+        "vu-vaultwarden-root".gid = 655360;
+        "vu-vaultwarden-vaultwarden".gid = 656356; # container gid 996
       };
       users = {
-        "caddy-root" = {
+        "vu-caddy-root" = {
           isNormalUser = true;
           uid = 524288;
-          group = "caddy-root";
+          group = "vu-caddy-root";
           shell = pkgs.shadow;
           home = "/var/empty";
         };
-        "caddy-caddy" = {
+        "vu-caddy-caddy" = {
           isNormalUser = true;
           uid = 524527; # container gid 239
-          group = "caddy-caddy";
+          group = "vu-caddy-caddy";
           shell = pkgs.shadow;
           home = "/var/empty";
         };
-        "kanidm-root" = {
+        "vu-kanidm-root" = {
           isNormalUser = true;
           uid = 589824;
-          group = "kanidm-root";
+          group = "vu-kanidm-root";
           shell = pkgs.shadow;
           home = "/var/empty";
         };
-        "kanidm-kanidm" = {
+        "vu-kanidm-kanidm" = {
           isNormalUser = true;
           uid = 590823; # container uid 999
-          group = "kanidm-kanidm";
+          group = "vu-kanidm-kanidm";
           shell = pkgs.shadow;
           home = "/var/empty";
         };
-        "vaultwarden-root" = {
+        "vu-vaultwarden-root" = {
           isNormalUser = true;
           uid = 655360;
-          group = "vaultwarden-root";
+          group = "vu-vaultwarden-root";
           shell = pkgs.shadow;
           home = "/var/empty";
         };
-        "vaultwarden-vaultwarden" = {
+        "vu-vaultwarden-vaultwarden" = {
           isNormalUser = true;
           uid = 656357; # container uid 997
-          group = "vaultwarden-root";
+          group = "vu-vaultwarden-vaultwarden";
           shell = pkgs.shadow;
           home = "/var/empty";
         };
@@ -107,7 +107,11 @@ in
     systemd.network.networks = {
       "40-ve-caddy" = {
         matchConfig.Name = "ve-caddy";
-        address = [ "172.16.0.1/24" ];
+        addresses = [{
+          Address = "172.16.0.0/31";
+          Peer = "172.16.0.1/31";
+          Broadcast = false;
+        }];
         networkConfig = {
           LinkLocalAddressing = "no";
           IPv6AcceptRA = "no";
@@ -115,7 +119,11 @@ in
       };
       "40-ve-kanidm" = {
         matchConfig.Name = "ve-kanidm";
-        address = [ "172.16.1.1/24" ];
+        addresses = [{
+          Address = "172.16.1.0/31";
+          Peer = "172.16.1.1/31";
+          Broadcast = false;
+        }];
         networkConfig = {
           LinkLocalAddressing = "no";
           IPv6AcceptRA = "no";
@@ -123,7 +131,11 @@ in
       };
       "40-ve-vaultwarden" = {
         matchConfig.Name = "ve-vaultwarden";
-        address = [ "172.16.2.1/24" ];
+        addresses = [{
+          Address = "172.16.2.0/31";
+          Peer = "172.16.2.1/31";
+          Broadcast = false;
+        }];
         networkConfig = {
           LinkLocalAddressing = "no";
           IPv6AcceptRA = "no";
@@ -132,52 +144,39 @@ in
     };
 
     networking = {
-      firewall = {
-        allowedTCPPorts = [ 443 ];
-        extraForwardRules = ''
-          iifname "tailscale0" ip daddr 172.16.0.2 tcp dport 443 accept
-        '';
-      };
-      nat = {
-        enable = true;
-        internalInterfaces = [ "ve-*" ];
-        externalInterface = "ens3";
-        forwardPorts = [{
-          sourcePort = 443;
-          proto = "tcp";
-          destination = "172.16.0.2:443";
-        }];
-      };
+      firewall.allowedTCPPorts = [ 443 ];
+      nat.forwardPorts = [{
+        sourcePort = 443;
+        proto = "tcp";
+        destination = "172.16.0.1:443";
+      }];
       nftables.tables = {
-        "tailscale-dnat" = {
-          family = "ip";
-          content = ''
-            chain prerouting {
-                type nat hook prerouting priority dstnat; policy accept;
-                iifname "tailscale0" tcp dport 443 dnat to 172.16.0.2:443
-            }
-            chain postrouting {
-                type nat hook postrouting priority srcnat; policy accept;
-                oifname "ens3" masquerade
-            }
-          '';
-        };
         "ve-nat" = {
+	  family = "ip";
+	  content = ''
+	    chain postrouting {
+	        type nat hook postrouting priority srcnat; policy accept;
+		iifname "ve-kanidm" oifname "ens3" masquerade
+	    }
+	  '';
+	};
+        "ve-filter" = {
           family = "inet";
           content = ''
             chain forward {
-                type filter hook forward priority 0; policy accept;
+                type filter hook forward priority filter; policy drop;
+
                 ct state invalid drop
                 ct state established,related accept
-                ip saddr 172.16.0.0/24 ip daddr 172.16.1.0/24 tcp dport 443 ct state new accept
-                ip saddr 172.16.0.0/24 ip daddr 172.16.2.0/24 tcp dport 8080 ct state new accept
-                ip saddr 172.16.2.0/24 ip daddr 172.16.1.0/24 tcp dport 443 ct state new accept
-                ip saddr 172.16.0.0/24 ip daddr { 172.16.1.0/24, 172.16.2.0/24 } counter drop
-                ip saddr 172.16.1.0/24 ip daddr { 172.16.0.0/24, 172.16.2.0/24 } counter drop
-                ip saddr 172.16.2.0/24 ip daddr { 172.16.0.0/24, 172.16.1.0/24 } counter drop
+
+                iifname "tailscale0" ip daddr 172.16.0.1 tcp dport 443 accept
+                ip saddr 172.16.0.1 ip daddr 172.16.1.1 tcp dport 443 accept
+                ip saddr 172.16.0.1 ip daddr 172.16.2.1 tcp dport 8080 accept
+                ip saddr 172.16.2.1 ip daddr 172.16.1.1 tcp dport 443 accept
+		iifname "ve-kanidm" oifname "ens3" accept
             }
           '';
-        };
+	};
       };
     };
 
@@ -186,7 +185,7 @@ in
       certs = {
         "kanidm" = {
           domain = kanidmDomain;
-          email = readFile "${inputs.secrets}/${config.networking.hostName}/kanidm-cert-email";
+          email = readFile "${inputs.secrets}/container/kanidm/kanidm-cert-email";
           dnsProvider = "cloudflare";
           dnsResolver = "1.1.1.1:53";
           environmentFile = config.sops.secrets."kanidm-cert-env".path;
@@ -194,17 +193,17 @@ in
             rm -f fullchain-caddy.pem key-caddy.pem
             cp -Lv fullchain.pem fullchain-caddy.pem
             cp -Lv key.pem key-caddy.pem
-            chown caddy-caddy:caddy-caddy /var/lib/acme/kanidm/{fullchain-caddy,key-caddy}.pem
+            chown vu-caddy-caddy:vu-caddy-caddy /var/lib/acme/kanidm/{fullchain-caddy,key-caddy}.pem
             rm -f fullchain-kanidm.pem key-kanidm.pem
             cp -Lv fullchain.pem fullchain-kanidm.pem
             cp -Lv key.pem key-kanidm.pem
-            chown kanidm-kanidm:kanidm-kanidm /var/lib/acme/kanidm/{fullchain-kanidm,key-kanidm}.pem
+            chown vu-kanidm-kanidm:vu-kanidm-kanidm /var/lib/acme/kanidm/{fullchain-kanidm,key-kanidm}.pem
           '';
           reloadServices = [ "container@caddy.service" "container@kanidm.service" ];
         };
         "vaultwarden" = {
           domain = vaultwardenDomain;
-          email = readFile "${inputs.secrets}/${config.networking.hostName}/vaultwarden-cert-email";
+          email = readFile "${inputs.secrets}/container/vaultwarden/vaultwarden-cert-email";
           dnsProvider = "cloudflare";
           dnsResolver = "1.1.1.1:53";
           environmentFile = config.sops.secrets."vaultwarden-cert-env".path;
@@ -212,7 +211,7 @@ in
             rm -f fullchain-caddy.pem key-caddy.pem
             cp -Lv fullchain.pem fullchain-caddy.pem
             cp -Lv key.pem key-caddy.pem
-            chown caddy-caddy:caddy-caddy /var/lib/acme/vaultwarden/{fullchain-caddy,key-caddy}.pem
+            chown vu-caddy-caddy:vu-caddy-caddy /var/lib/acme/vaultwarden/{fullchain-caddy,key-caddy}.pem
           '';
           reloadServices = [ "container@caddy.service" ];
         };
@@ -225,8 +224,8 @@ in
       privateUsers = 524288;
       extraFlags = [ "--private-users-ownership=map" ];
       privateNetwork = true;
-      hostAddress = "172.16.0.1";
-      localAddress = "172.16.0.2";
+      hostAddress = "172.16.0.0";
+      localAddress = "172.16.0.1";
 
       bindMounts = {
         "kanidm-fullchain" = {
@@ -260,7 +259,7 @@ in
         networking = {
           firewall.allowedTCPPorts = [ 443 ];
           useHostResolvConf = lib.mkForce false;
-          hosts."172.16.1.2" = [ kanidmDomain ];
+          hosts."172.16.1.1" = [ kanidmDomain ];
         };
 
         services = {
@@ -282,7 +281,7 @@ in
                 }
               '';
               "${vaultwardenDomain}".extraConfig = ''
-                reverse_proxy http://172.16.2.2:8080 {
+                reverse_proxy http://172.16.2.1:8080 {
                   header_down X-Real-IP {http.request.remote}
                   header_down X-Forwarded-For {http.request.remote}
                 }
@@ -302,8 +301,8 @@ in
       privateUsers = 589824;
       extraFlags = [ "--private-users-ownership=map" ];
       privateNetwork = true;
-      hostAddress = "172.16.1.1";
-      localAddress = "172.16.1.2";
+      hostAddress = "172.16.1.0";
+      localAddress = "172.16.1.1";
 
       bindMounts = {
         "cnt-kanidm-age" = {
@@ -355,7 +354,7 @@ in
         networking = {
           firewall.allowedTCPPorts = [ 443 ];
           useHostResolvConf = lib.mkForce false;
-          hosts."172.16.2.2" = [ vaultwardenDomain ];
+          hosts."172.16.2.1" = [ vaultwardenDomain ];
           wireguard.interfaces."wg0" = {
             ips = [ "172.16.111.2/24" ];
             privateKeyFile = config.containers.kanidm.config.sops.secrets."wireguard".path;
@@ -411,8 +410,8 @@ in
       privateUsers = 655360;
       extraFlags = [ "--private-users-ownership=map" ];
       privateNetwork = true;
-      hostAddress = "172.16.2.1";
-      localAddress = "172.16.2.2";
+      hostAddress = "172.16.2.0";
+      localAddress = "172.16.2.1";
 
       bindMounts = {
         "cnt-vaultwarden-age" = {
@@ -447,7 +446,7 @@ in
         networking = {
           firewall.allowedTCPPorts = [ 8080 ];
           useHostResolvConf = lib.mkForce false;
-          hosts."172.16.1.2" = [ kanidmDomain ];
+          hosts."172.16.1.1" = [ kanidmDomain ];
         };
 
         services = {

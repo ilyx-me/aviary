@@ -104,6 +104,7 @@ in {
       networkmanager = {
         enable = true;
         wifi.powersave = false;
+        unmanaged = [ "*;except:type:wifi" ];
       };
     };
 
@@ -236,7 +237,7 @@ in {
     # Prevent last second debug console messages after plymouth
     systemd.shutdownRamfs.enable = false;
 
-    systemd.network.enable = mkForce false;
+    systemd.network.wait-online.enable = false; # Disabled for NetworkManager
 
     systemd.user.services = {
       "add-flathub-remote" = {

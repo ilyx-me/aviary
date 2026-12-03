@@ -337,7 +337,7 @@
               ./system/cardinal.nix
               ./user/1904693245.nix
               ./service/update.nix
-              ./service/hermes.nix
+              ./service/ollama.nix
             ];
           };
 
