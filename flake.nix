@@ -269,7 +269,6 @@
               inputs.nvf.nixosModules.default
               inputs.sops-nix.nixosModules.sops
               ./environment/module/default.nix
-              ./service/default.nix
             ];
           };
 

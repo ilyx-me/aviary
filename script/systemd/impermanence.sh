@@ -11,8 +11,8 @@ delete_subvolume_recursively() {
 }
 
 mkdir /btrfs_tmp
-mkdir -p /btrfs_tmp/old_roots
 mount /dev/mapper/"$mapper_device" /btrfs_tmp
+mkdir -p /btrfs_tmp/old_roots
 
 # Ensure persist subvolue exists
 # Mostly needed for runNixOSTests using BTRFS

@@ -166,11 +166,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1796251099,
-        "narHash": "sha256-Y1swZEt/vFuNjWD6rTcQef6VcPjOOjXDxja6rJ8Y5NM=",
+        "lastModified": 1796497933,
+        "narHash": "sha256-/ZYs8+gqedPRjuEDQlAD/vqRsP/y7PA3sk1erc1zfpk=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "3c45ea7dfd08a05b2143156af8ac56235f5bda25",
+        "rev": "081854ff2bb658b366834aa245550d8841b097bd",
         "type": "github"
       },
       "original": {
@@ -304,11 +304,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1796245949,
-        "narHash": "sha256-GbIsjuSpcFkjBCbw2woJU7nydUffOgS9CTfhPWmQqas=",
+        "lastModified": 1796345251,
+        "narHash": "sha256-uW+OtV7QOlT3lmf2Xz5+PHOG1kE0CfBT8w1fg8rACSI=",
         "owner": "Infinidoge",
         "repo": "nix-minecraft",
-        "rev": "7da5a6ace557751309ea95fae3ac9ed218111036",
+        "rev": "fcb84e73ad9601b13be72a1f0c47b72306b6de29",
         "type": "github"
       },
       "original": {
@@ -408,11 +408,11 @@
     },
     "nixpkgs_6": {
       "locked": {
-        "lastModified": 1796098639,
-        "narHash": "sha256-1y2szwdr6vwZPJjJIPUh8pK+OFvCTaKpjpRpqIEb+dA=",
+        "lastModified": 1796369363,
+        "narHash": "sha256-ZFSdGT2a6iMRkmZY7tVc6Tuxuh2+udijk/COzwU+9Uo=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "8c5f4a7eea85fbc561588082cbc4da65305f3cda",
+        "rev": "64ac961a07ffd23b52f06ae9f6e6fc84dad7906e",
         "type": "github"
       },
       "original": {
@@ -479,11 +479,11 @@
     "plasma-workspace-wallpapers": {
       "flake": false,
       "locked": {
-        "lastModified": 1790473500,
-        "narHash": "sha256-QpnriOBxDQU8UFH5rC2epRNrpVEH9F7SfPTt3jJqIZ8=",
+        "lastModified": 1796161185,
+        "narHash": "sha256-tInH5Y4iCxYWkvSgSfWif19xVRPazCzBPviiF80iiBk=",
         "owner": "KDE",
         "repo": "plasma-workspace-wallpapers",
-        "rev": "b55e5ad9af39d1c0b54dc5f97bc56d2c3a9f5f5e",
+        "rev": "b9f8e1df00204fb51463e44388fe6bf0a5618584",
         "type": "github"
       },
       "original": {
@@ -608,11 +608,11 @@
     "secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1795624836,
-        "narHash": "sha256-xeD+fjUjeov+vQjKXpU4vWnQfw7RcdVDQp6xGVUtzBg=",
+        "lastModified": 1796408160,
+        "narHash": "sha256-ejwt1s+66hB78mg0A9pTxBhGJ1YXrZx09KDzDIMVIhQ=",
         "ref": "refs/heads/main",
-        "rev": "f987cd0f9f26eb1ed5afc005a129b24d039d1f8c",
-        "revCount": 36,
+        "rev": "24e16f80c6f506fd9f8d67e5a29b34c44145df86",
+        "revCount": 38,
         "type": "git",
         "url": "ssh://git@github.com/ilyx-me/aviarySecrets.git"
       },
@@ -624,11 +624,11 @@
     "secrets-test": {
       "flake": false,
       "locked": {
-        "lastModified": 1792445712,
-        "narHash": "sha256-6wdEZxqGSax6w8x09lNR7na7Z/LgPrweyuVneML+0D0=",
+        "lastModified": 1796408217,
+        "narHash": "sha256-uSln537XzVuQ6OJ37M/dUyM0sclyICi0v2EmD6SIjTY=",
         "ref": "refs/heads/main",
-        "rev": "63fd19e1a5f7932f2774f4e69a84bda6372b77e6",
-        "revCount": 15,
+        "rev": "aff3240d37a3670d4b2603da1357876397148db1",
+        "revCount": 16,
         "type": "git",
         "url": "ssh://git@github.com/ilyx-me/aviarySecretsTest.git"
       },
@@ -644,11 +644,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795471345,
-        "narHash": "sha256-2p8/wnENYHU2Z79Ir/rpq+V1sMI9mSD6xGAlvlbVBUY=",
+        "lastModified": 1796303628,
+        "narHash": "sha256-iTiR9jR4eQz71CPCpaVSbSRzKqRfwcEDDriQ+GNHLio=",
         "owner": "mic92",
         "repo": "sops-nix",
-        "rev": "d5abe5e53200ad48254e8e6bd95e6cef94e66577",
+        "rev": "d797e27c9d03344ffafabb8552549441517b04df",
         "type": "github"
       },
       "original": {

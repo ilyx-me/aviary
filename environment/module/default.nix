@@ -48,6 +48,33 @@ let
   # UID keys for user map lookups and sops secret references
   adminUid = "999";
 
+  # True when running under `nixos-rebuild` test / runNixOSTest
+  isTest = config.system.nixos.variant_id == "test";
+
+  # Shared DHCP/wireless network definitions, applied to both
+  # boot.initrd.systemd.network and systemd.network.
+  networks = {
+    "99-ethernet-default-dhcp" = {
+      matchConfig = {
+        Kind = "!*";
+        Type = "ether";
+      };
+      networkConfig = {
+        DHCP = "yes";
+        IPv6PrivacyExtensions = "kernel";
+      };
+    };
+    "99-wireless-client-dhcp" = {
+      matchConfig.WLANInterfaceType = "station";
+      networkConfig = {
+        DHCP = "yes";
+        IPv6PrivacyExtensions = "kernel";
+      };
+      dhcpV4Config.RouteMetric = 1025;
+      ipv6AcceptRAConfig.RouteMetric = 1025;
+    };
+  };
+
   pcr15 = config.aviary.pcr15;
 
   secrets = config.sops.secrets;
@@ -77,6 +104,10 @@ let
 
   tpmAutoEnrollExecStart = writeShellScript "tpm-auto-enroll.sh" (
     readFile ../../script/systemd/tpmAutoEnroll.sh
+  );
+
+  wpaExecStart = writeShellScript "initrdwificonnect" (
+    readFile ../../script/systemd/initrdwifi.sh
   );
 
   systemdPath = config.boot.initrd.systemd.package;
@@ -172,14 +203,33 @@ in
         example = "hostname-ssh-pub";
         description = "Private file storing the recovery SSH public key";
       };
+
+      ts = mkOption {
+        type = str;
+        default = host + "-ts";
+        example = "hostname-ts";
+        description = "SOPS-Nix secret storing tailscale key";
+      };
+
+      tsInitrd = mkOption {
+        type = str;
+        default = host + "-ts-initrd";
+        example = "hostname-ts-initrd";
+        description = "Private file storing tailscale initrd key";
+      };
     };
   };
 
   config = {
 
+    # ---------------------------------------------------------------------
+    # Base
+    # ---------------------------------------------------------------------
+
     documentation.doc.enable = false;
     hardware.enableAllFirmware = true;
     nix.channel.enable = false;
+
     nix = {
       settings = {
         accept-flake-config = true;
@@ -195,8 +245,87 @@ in
       };
     };
 
-    sops = {
+    nixpkgs.config = mkIf (!isTest) {
+      allowUnfree = true;
+    };
 
+    system.stateVersion = mkDefault config.system.nixos.release;
+
+    fileSystems."/persist".neededForBoot = true;
+
+    environment = {
+      enableAllTerminfo = true;
+      defaultPackages = [ ]; # Defaults to [ pkgs.perl, pkgs.rsync, pkgs.strace ]
+      systemPackages = with pkgs; [
+        age
+        btop
+        disko
+        efitools
+        jq
+        linux-firmware
+        nix-your-shell
+        nixos-anywhere
+        rsync
+        sbctl
+        sbsigntool
+        shpool
+        sops
+        tio
+      ];
+
+      # Impermanence mounts - includes /var/lib/tailscale so the tailscale
+      # daemon state survives across reboots.
+      persistence."/persist" = {
+        hideMounts = true;
+
+        directories = [
+          "/etc/nixos"
+          "/srv"
+          "/var/cache/kanidm-unixd"
+          "/var/log"
+          "/var/lib/kanidm-unixd"
+          "/var/lib/nixos"
+          "/var/lib/systemd/coredump"
+          "/var/lib/tailscale"
+        ];
+
+        files = [
+          "/etc/machine-id"
+          "/etc/ssh/ssh_host_ed25519_key"
+          "/var/keys/age_host_key"
+        ];
+      };
+    };
+
+    # ---------------------------------------------------------------------
+    # Security
+    # ---------------------------------------------------------------------
+
+    security = {
+      sudo.enable = false;
+      doas = {
+        enable = true;
+        extraRules = [
+          {
+            groups = [ "wheel" ];
+            keepEnv = true;
+            persist = true;
+          }
+
+          {
+            users = [ config.users.users.${adminUid}.name ];
+            keepEnv = true;
+            noPass = true;
+          }
+        ];
+      };
+    };
+
+    # ---------------------------------------------------------------------
+    # sops / secrets
+    # ---------------------------------------------------------------------
+
+    sops = {
       age.keyFile = "/persist/var/keys/age_host_key";
       defaultSopsFile = lib.mkDefault "${inputs.secrets}/${host}.yaml";
 
@@ -227,242 +356,269 @@ in
           owner = "root";
           group = "admins";
         };
-      };
-    };
 
-    nixpkgs.config = mkIf (config.system.nixos.variant_id != "test") {
-      allowUnfree = true;
-    };
-
-    system.stateVersion = mkDefault config.system.nixos.release;
-
-    fileSystems."/persist".neededForBoot = true;
-
-    environment.persistence."/persist" = {
-
-      hideMounts = true;
-
-      directories = [
-        "/etc/nixos"
-        "/srv"
-        "/var/cache/kanidm-unixd"
-        "/var/log"
-        "/var/lib/kanidm-unixd"
-        "/var/lib/nixos"
-        "/var/lib/systemd/coredump"
-      ];
-
-      files = [
-        "/etc/machine-id"
-        "/etc/ssh/ssh_host_ed25519_key"
-        "/var/keys/age_host_key"
-      ];
-    };
-
-    boot.initrd.systemd = {
-
-      enable = true;
-
-      network = {
-        enable = true;
-        networks = {
-          "99-ethernet-default-dhcp" = {
-            matchConfig = {
-              Kind = "!*";
-              Type = "ether";
-            };
-            networkConfig = {
-              DHCP = "yes";
-              IPv6PrivacyExtensions = "kernel";
-            };
-          };
-          "99-wireless-client-dhcp" = {
-            matchConfig.WLANInterfaceType = "station";
-            networkConfig = {
-              DHCP = "yes";
-              IPv6PrivacyExtensions = "kernel";
-            };
-            dhcpV4Config.RouteMetric = 1025;
-            ipv6AcceptRAConfig.RouteMetric = 1025;
-          };
+        "${secretsName.ts}" = {
+          mode = "0440";
+          owner = config.users.users.${adminUid}.name;
+          group = "admins";
         };
       };
-
-      services = {
-
-        systemd-ask-password-console.wantedBy = [ "cryptsetup.target" ];
-
-        "check-pcrs" = mkIf (pcr15 != null) {
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            ExecStart = "${pcrExecStart} ${pcr15}";
-          };
-          unitConfig.DefaultDependencies = "no";
-          after = [ "cryptsetup.target" ];
-          before = [ "sysroot.mount" ];
-          requiredBy = [ "sysroot.mount" ];
-        };
-
-        "impermanence" = {
-          unitConfig.DefaultDependencies = "no";
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            ExecStart = "${impermanenceExecStart} ${deviceMapperPrimary}";
-          };
-          after = [ "systemd-makefs@dev-mapper-${escapeSystemdPath deviceMapperPrimary}.service" ]; # For runNixOSTest
-          before = [ "sysroot.mount" ];
-          wants = [ "systemd-makefs@dev-mapper-${escapeSystemdPath deviceMapperPrimary}.service" ]; # For runNixOSTest
-          wantedBy = [ "cryptsetup.target" ];
-        };
-
-        "systemd-cryptsetup-early" = {
-          unitConfig = {
-            Description = "Early cryptography setup for ${deviceMapperPrimary}";
-            DefaultDependencies = "no";
-            IgnoreOnIsolate = true;
-            Conflicts = [ "umount.target" ];
-            BindsTo = [
-              "dev-disk-${escapeSystemdPath "by-partlabel"}-${escapeSystemdPath deviceDiskPrimary}.device"
-            ];
-          };
-          serviceConfig = {
-            Type = "oneshot";
-            RemainAfterExit = true;
-            TimeoutSec = "infinity";
-            KeyringMode = "shared";
-            OOMScoreAdjust = 500;
-            ImportCredential = "cryptsetup.*";
-            ExecStart = "${cryptsetupEarlyExecStart} ${systemdPath} ${deviceMapperPrimary} ${deviceDiskPrimary} discard,headless,tpm2-device=auto,tpm2-measure-pcr=yes";
-          };
-          after = [
-            "cryptsetup-pre.target"
-            "systemd-udevd-kernel.socket"
-            "dev-disk-${escapeSystemdPath "by-partlabel"}-${escapeSystemdPath deviceDiskPrimary}.device"
-          ]
-          ++ (optional config.boot.initrd.systemd.tpm2.enable "systemd-tpm2-setup-early.service");
-          before = [
-            "blockdev@dev-mapper-${deviceMapperPrimary}.target"
-            "cryptsetup.target"
-            "umount.target"
-            "wpa_supplicant-initrd.service"
-          ];
-          wants = [ "blockdev@dev-mapper-${deviceMapperPrimary}.target" ];
-          requiredBy = [
-            "sysroot.mount"
-            "wpa_supplicant-initrd.service"
-          ];
-        };
-      }
-      // (listToAttrs (
-        foldl' (
-          acc: attrs:
-          [
-            (nameValuePair "systemd-cryptsetup@${escapeSystemdPath attrs.name}" {
-              overrideStrategy = "asDropin";
-
-              after = [
-                "wpa_supplicant-initrd.service"
-              ]
-              ++ optional (acc != [ ]) "${(builtins.head acc).name}.service";
-
-              before = [ "impermanence.service" ];
-
-              requiredBy = [ "impermanence.service" ];
-              requires = [ "wpa_supplicant-initrd.service" ];
-
-              wants = [ "network-online.target" ];
-            })
-          ]
-          ++ acc
-        ) [ ] (sortOn (x: x.name) (attrsToList config.boot.initrd.luks.devices))
-      ));
-
-      storePaths = [
-        impermanenceExecStart
-        cryptsetupEarlyExecStart
-        pcrExecStart
-      ];
     };
 
-    security = {
-      sudo.enable = false;
-      doas = {
-        enable = true;
-        extraRules = [
-          {
-            groups = [ "wheel" ];
-            keepEnv = true;
-            persist = true;
-          }
-
-          {
-            users = [ config.users.users.${adminUid}.name ];
-            keepEnv = true;
-            noPass = true;
-          }
-        ];
-      };
-    };
+    # ---------------------------------------------------------------------
+    # i18n / networking base
+    # ---------------------------------------------------------------------
 
     i18n = {
       defaultLocale = "en_US.UTF-8";
-      extraLocaleSettings = {
-        # LC_MEASUREMENT does not follow defaultLocale for US-style units
-        LC_MEASUREMENT = "en_US.UTF-8";
-      };
+
+      # LC_MEASUREMENT does not follow defaultLocale for US-style units
+      extraLocaleSettings.LC_MEASUREMENT = "en_US.UTF-8";
     };
 
     networking = {
       useDHCP = false;
       nftables.enable = true;
+      firewall.allowedTCPPorts = [ 22 ];
     };
 
-    environment = {
-      enableAllTerminfo = true;
-      defaultPackages = [ ]; # Defaults to [ pkgs.perl, pkgs.rsync, pkgs.strace ]
-      systemPackages = with pkgs; [
-        age
-        btop
-        disko
-        efitools
-        jq
-        linux-firmware
-        nix-your-shell
-        nixos-anywhere
-        rsync
-        sbctl
-        sbsigntool
-        shpool
-        sops
-        tio
+    # ---------------------------------------------------------------------
+    # boot.initrd (merged from what was previously service/default.nix)
+    # ---------------------------------------------------------------------
+
+    boot.initrd = {
+
+      availableKernelModules = [
+        "ccm"
+        "ctr"
+        "tun"
+        "nft_chain_nat"
       ];
+
+      network = {
+        enable = true;
+
+        ssh = {
+          enable = true;
+          extraConfig = "HostKey /etc/ssh/ssh_host_ed25519_key";
+          authorizedKeys = config.users.users.${adminUid}.openssh.authorizedKeys.keys;
+          ignoreEmptyHostKeys = true; # We're deploying keys out of band.
+          port = 2222; # prevents clients from throwing MITM error.
+        };
+      };
+
+      systemd = {
+
+        enable = true;
+
+        packages = [
+          pkgs.wpa_supplicant
+          pkgs.tailscale
+          pkgs.openssh
+        ];
+        initrdBin = [
+          pkgs.wpa_supplicant
+          pkgs.tailscale
+          pkgs.openssh
+        ];
+
+        users.root.shell = "/bin/systemd-tty-ask-password-agent";
+
+        tmpfiles.settings = {
+
+          # Copy the ts key into initrd.
+          #
+          # This exposes the key to everyone on the system via nix store or
+          # anyone with physical access to the system which is why we use a
+          # different tailscale key from the main system and
+          # ENSURE THIS KEY IS COMPLETELY LOCKED DOWN VIA TAILSCALE ACLS.
+          "20-ts"."/run/secretsInitrd/ts-initrd".f = {
+            group = "root";
+            mode = "0400";
+            user = "root";
+            argument =
+              if isTest then
+                readFile "${inputs.secrets-test}/${host}/${host}-ts-initrd"
+              else if (config.aviary.primaryGid != null) then
+                readFile "${inputs.secrets}/${config.aviary.primaryGid}/${host}-ts-initrd"
+              else
+                readFile "${inputs.secrets}/${host}/${host}-ts-initrd";
+          };
+        };
+
+        network = {
+          enable = true;
+
+          links."10-wifi" = {
+            matchConfig.Type = "wlan";
+            linkConfig.Name = "wifi0";
+          };
+
+          networks = networks // {
+            "20-tailscale" = {
+              matchConfig.Name = config.services.tailscale.interfaceName;
+              linkConfig = {
+                Unmanaged = true;
+                ActivationPolicy = "manual";
+              };
+            };
+          };
+        };
+
+        targets.cryptsetup.wants = [ "wpa_supplicant-initrd.service" ];
+
+        services = {
+
+          systemd-ask-password-console.wantedBy = [ "cryptsetup.target" ];
+
+          "check-pcrs" = mkIf (pcr15 != null) {
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = "${pcrExecStart} ${pcr15}";
+            };
+            unitConfig.DefaultDependencies = "no";
+            after = [ "cryptsetup.target" ];
+            before = [ "sysroot.mount" ];
+            requiredBy = [ "sysroot.mount" ];
+          };
+
+          "impermanence" = {
+            unitConfig.DefaultDependencies = "no";
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              ExecStart = "${impermanenceExecStart} ${deviceMapperPrimary}";
+            };
+            after = [ "systemd-makefs@dev-mapper-${escapeSystemdPath deviceMapperPrimary}.service" ]; # For runNixOSTest
+            before = [ "sysroot.mount" ];
+            wants = [ "systemd-makefs@dev-mapper-${escapeSystemdPath deviceMapperPrimary}.service" ]; # For runNixOSTest
+            wantedBy = [ "cryptsetup.target" ];
+          };
+
+          "systemd-cryptsetup-early" = {
+            unitConfig = {
+              Description = "Early cryptography setup for ${deviceMapperPrimary}";
+              DefaultDependencies = "no";
+              IgnoreOnIsolate = true;
+              Conflicts = [ "umount.target" ];
+              BindsTo = [
+                "dev-disk-${escapeSystemdPath "by-partlabel"}-${escapeSystemdPath deviceDiskPrimary}.device"
+              ];
+            };
+            serviceConfig = {
+              Type = "oneshot";
+              RemainAfterExit = true;
+              TimeoutSec = "infinity";
+              KeyringMode = "shared";
+              OOMScoreAdjust = 500;
+              ImportCredential = "cryptsetup.*";
+              ExecStart = "${cryptsetupEarlyExecStart} ${systemdPath} ${deviceMapperPrimary} ${deviceDiskPrimary} discard,headless,tpm2-device=auto,tpm2-measure-pcr=yes";
+            };
+            after = [
+              "cryptsetup-pre.target"
+              "systemd-udevd-kernel.socket"
+              "dev-disk-${escapeSystemdPath "by-partlabel"}-${escapeSystemdPath deviceDiskPrimary}.device"
+            ]
+            ++ (optional config.boot.initrd.systemd.tpm2.enable "systemd-tpm2-setup-early.service");
+            before = [
+              "blockdev@dev-mapper-${deviceMapperPrimary}.target"
+              "cryptsetup.target"
+              "umount.target"
+              "wpa_supplicant-initrd.service"
+            ];
+            wants = [ "blockdev@dev-mapper-${deviceMapperPrimary}.target" ];
+            requiredBy = [
+              "sysroot.mount"
+              "wpa_supplicant-initrd.service"
+            ];
+          };
+
+          sshd = {
+            wantedBy = [ "systemd-ask-password-console.service" ];
+            preStart = ''
+              ssh-keygen -t ed25519 -f /etc/ssh/ssh_host_ed25519_key -N "" -q
+            '';
+          };
+
+          "wpa_supplicant@".enable = false;
+
+          "wpa_supplicant-initrd" = {
+            description = "WPA supplicant daemon (for interface wifi0)";
+            before = [ "network.target" ];
+            wants = [ "network.target" ];
+            wantedBy = [ "multi-user.target" ];
+
+            serviceConfig = {
+              ExecStart =
+                if pathExists /tmp/egg-drive-name then
+                  "${wpaExecStart} disk-primary-luks-btrfs-${readFile /tmp/egg-drive-name}"
+                else
+                  "${wpaExecStart} disk-primary-luks-btrfs-${host}";
+              TimeoutStartSec = 0;
+              Type = "notify";
+              NotifyAccess = "main";
+            };
+
+            unitConfig.DefaultDependencies = false;
+          };
+
+          # Initrd tailscale daemon. Post-boot is driven from the systemd
+          # block below (see systemd.services.tailscaled).
+          tailscaled = {
+            wantedBy = [ "cryptsetup.target" ];
+            unitConfig.DefaultDependencies = false;
+            serviceConfig = {
+              LogLevelMax = "notice";
+              TimeoutSec = "infinity";
+              Environment = [
+                "PORT=${toString config.services.tailscale.port}"
+                "FLAGS=\"--tun ${config.services.tailscale.interfaceName}\""
+              ];
+            };
+            postStart = ''
+              authKey="$(cat /run/secretsInitrd/ts-initrd)"
+              tailscale up -authkey "$authKey"
+            '';
+            preStop = "${pkgs.tailscale}/bin/tailscale logout";
+          };
+        }
+        // (listToAttrs (
+          foldl' (
+            acc: attrs:
+            [
+              (nameValuePair "systemd-cryptsetup@${escapeSystemdPath attrs.name}" {
+                overrideStrategy = "asDropin";
+
+                after = [
+                  "wpa_supplicant-initrd.service"
+                ]
+                ++ optional (acc != [ ]) "${(builtins.head acc).name}.service";
+
+                before = [ "impermanence.service" ];
+
+                requiredBy = [ "impermanence.service" ];
+                requires = [ "wpa_supplicant-initrd.service" ];
+
+                wants = [ "network-online.target" ];
+              })
+            ]
+            ++ acc
+          ) [ ] (sortOn (x: x.name) (attrsToList config.boot.initrd.luks.devices))
+        ));
+
+        storePaths = [
+          impermanenceExecStart
+          cryptsetupEarlyExecStart
+          pcrExecStart
+          wpaExecStart
+        ];
+      };
     };
 
-    programs = {
-      fish = {
-        enable = true;
-        interactiveShellInit = ''
-          set -g fish_greeting
-          nix-your-shell fish | source
-        '';
-      };
-      git = {
-        enable = true;
-        config.safe.directory = [
-          "/home/${adminUid}/aviary"
-        ] ++ optional (config.aviary.primaryGid != null)
-          "/home/${config.aviary.primaryUuid}/aviary";
-      };
-      nano.enable = false;
-      neovim = {
-        enable = true;
-        defaultEditor = true;
-        viAlias = true;
-        vimAlias = true;
-      };
-    };
+    # ---------------------------------------------------------------------
+    # Post-boot systemd (services + networkd)
+    # ---------------------------------------------------------------------
 
     systemd = {
       enableEmergencyMode = false;
@@ -475,27 +631,8 @@ in
 
       network = {
         enable = true;
-        networks = {
-          "99-ethernet-default-dhcp" = {
-            matchConfig = {
-              Kind = "!*";
-              Type = "ether";
-            };
-            networkConfig = {
-              DHCP = "yes";
-              IPv6PrivacyExtensions = "kernel";
-            };
-          };
-          "99-wireless-client-dhcp" = {
-            matchConfig.WLANInterfaceType = "station";
-            networkConfig = {
-              DHCP = "yes";
-              IPv6PrivacyExtensions = "kernel";
-            };
-            dhcpV4Config.RouteMetric = 1025;
-            ipv6AcceptRAConfig.RouteMetric = 1025;
-          };
-        };
+        networks = networks;
+        wait-online.anyInterface = true;
       };
 
       services = {
@@ -523,13 +660,66 @@ in
         };
 
         syncthing.after = [ "kanidm-unixd.service" ];
+
+        # Main drop-in for `tailscaled.service` (provided by nixpkgs tailscale module).
+        tailscaled = {
+          after = [ "systemd-networkd.service" ];
+          serviceConfig.LogLevelMax = "notice";
+        };
+
+        # Separate small unit to give tailscaled a moment before login services
+        # start, so users see a connected state.
+        tailscaled-autoconnect = {
+          before = [ "kanidm-unixd.service" "getty.target" "greetd.service" ];
+          wants = [ "kanidm-unixd.service" "getty.target" "greetd.service" ];
+          serviceConfig = {
+            TimeoutSec = 5;
+            RemainAfterExit = true;
+          };
+        };
       };
     };
+
+    # ---------------------------------------------------------------------
+    # Services (post-boot)
+    # ---------------------------------------------------------------------
 
     services = {
 
       fwupd.enable = true;
       timesyncd.enable = false;
+
+      # Prevent https://github.com/tailscale/tailscale/issues/4254
+      resolved.enable = true;
+
+      tailscale = {
+        enable = true;
+        authKeyFile = secrets.${secretsName.ts}.path;
+        useRoutingFeatures = "client";
+      };
+
+      openssh = {
+        enable = true;
+        ports = [ 22 ];
+        settings = {
+          PasswordAuthentication = false;
+          PubkeyAuthentication = true;
+          KbdInteractiveAuthentication = false;
+          UseDns = true;
+          UsePAM = true;
+          PermitEmptyPasswords = false;
+          PermitRootLogin = "no";
+          GSSAPIAuthentication = false;
+          KerberosAuthentication = false;
+        };
+
+        hostKeys = [
+          {
+            path = "/etc/ssh/ssh_host_ed25519_key";
+            type = "ed25519";
+          }
+        ];
+      };
 
       kanidm = {
 
@@ -538,7 +728,7 @@ in
         client = {
           enable = true;
           settings.uri =
-            if config.system.nixos.variant_id == "test" then
+            if isTest then
               "https://idm.example.invalid"
             else
               "https://${readFile "${inputs.secrets}/container/kanidm/kanidm-cert-domain"}";
@@ -566,7 +756,7 @@ in
         };
       };
 
-      ntpd-rs = {
+      "ntpd-rs" = {
         enable = true;
         settings.observability.log-level = "warn";
       };
@@ -598,6 +788,10 @@ in
       };
     };
 
+    # ---------------------------------------------------------------------
+    # Users + programs
+    # ---------------------------------------------------------------------
+
     users = {
 
       groups."admins" = { };
@@ -620,7 +814,7 @@ in
           useDefaultShell = true;
           hashedPasswordFile = secrets.${secretsName.hash}.path;
           openssh.authorizedKeys.keys =
-            if config.system.nixos.variant_id == "test" then
+            if isTest then
               [ "none" ]
             else
               [
@@ -631,6 +825,37 @@ in
         };
       };
     };
+
+    programs = {
+      fish = {
+        enable = true;
+        interactiveShellInit = ''
+          set -g fish_greeting
+          nix-your-shell fish | source
+        '';
+      };
+      git = {
+        enable = true;
+        config.safe.directory = [
+          "/home/${adminUid}/aviary"
+        ] ++ optional (config.aviary.primaryGid != null)
+          "/home/${config.aviary.primaryUuid}/aviary";
+      };
+      nano.enable = false;
+      neovim = {
+        enable = true;
+        defaultEditor = true;
+        viAlias = true;
+        vimAlias = true;
+      };
+
+      # Prevent GUI for inputting SSH credentials
+      ssh.askPassword = "";
+    };
+
+    # ---------------------------------------------------------------------
+    # Hjem
+    # ---------------------------------------------------------------------
 
     hjem = mkIf (config.aviary.primaryGid != null) {
       clobberByDefault = true;

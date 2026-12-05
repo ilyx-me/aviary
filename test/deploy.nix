@@ -29,7 +29,6 @@ in
         ../environment/module/bootstrap.nix
         ../environment/module/default.nix
         ../environment/module/recovery.nix
-        ../service/default.nix
         ../environment/module/debug.nix # TODO remove me
       ];
 
