@@ -45,10 +45,6 @@ let
 
 in {
 
-  imports = [
-    inputs.noctalia.nixosModules.default
-  ];
-
   config = {
 
     aviary.graphical = true;
@@ -248,7 +244,7 @@ in {
                       accordion_direction = "start";
                       border = "";
                       enabled = true;
-                      fill = "surface_variant";
+                      fill = "surface_container";
                       id = "g1";
                       members = [ "notifications" "network" "volume" "battery" ];
                       opacity = 0.5;
@@ -259,7 +255,7 @@ in {
                       accordion_direction = "end";
                       border = "";
                       enabled = true;
-                      fill = "surface_variant";
+                      fill = "surface_container";
                       id = "g2";
                       members = [ "workspaces" "tray" ];
                       opacity = 0.5;
@@ -270,7 +266,7 @@ in {
                       accordion_direction = "start";
                       border = "";
                       enabled = true;
-                      fill = "surface_variant";
+                      fill = "surface_container";
                       id = "g3";
                       members = [ "OSK" "bluetooth" "brightness" "niri-displays" ];
                       opacity = 0.0;
@@ -376,7 +372,7 @@ in {
               shell = {
                 avatar_path = "~/Pictures/Wallpapers/Light/default.png";
                 clipboard_enabled = false;
-                blipboard_history_max_entries = 10;
+                clipboard_history_max_entries = 10;
                 corner_radius_scale = 2.0;
                 polkit_agent = true;
                 launch_apps_as_systemd_services = true;

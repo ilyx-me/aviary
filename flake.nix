@@ -39,15 +39,11 @@
     };
 
     nixpkgs = {
-      url = "github:nixos/nixpkgs/nixos-26.05";
+      url = "github:nixos/nixpkgs/nixos-26.11";
     };
 
     nix-minecraft = {
       url = "github:Infinidoge/nix-minecraft";
-    };
-
-    noctalia = {
-      url = "github:noctalia-dev/noctalia/cachix";
     };
 
     nvf = {
@@ -417,13 +413,7 @@
     };
 
   nixConfig = {
-    extra-substituters = [
-      "https://cache.nixos-cuda.org"
-      "https://noctalia.cachix.org"
-    ];
-    extra-trusted-public-keys = [
-      "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M="
-      "noctalia.cachix.org-1:pCOR47nnMEo5thcxNDtzWpOxNFQsBRglJzxWPp3dkU4="
-    ];
+    extra-substituters = [ "https://cache.nixos-cuda.org" ];
+    extra-trusted-public-keys = [ "cache.nixos-cuda.org:74DUi4Ye579gUqzH4ziL9IyiJBlDpMRn9MBN8oNan9M=" ];
   };
 }

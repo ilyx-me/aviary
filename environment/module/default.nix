@@ -409,8 +409,6 @@ in
 
       systemd = {
 
-        enable = true;
-
         packages = [
           pkgs.wpa_supplicant
           pkgs.tailscale

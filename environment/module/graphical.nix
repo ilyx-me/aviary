@@ -20,6 +20,10 @@ let
     writeShellScript
     ;
 
+  vDisplayPowerExecStart = writeShellScript "vdisplay-power.sh" (
+    readFile ../../script/systemd/vdisplay-power.sh
+  );
+
   addFlathubRemoteExecStart = writeShellScript "add-flathub-remote.sh" (
     readFile ../../script/systemd/addFlathubRemote.sh
   );
@@ -48,8 +52,6 @@ in {
         "systemd.show_status=auto"
         "rd.udev.log_level=3"
         "splash"
-        "video=${config.aviary.virtualDisplay}:e"
-        "drm.edid_firmware=${config.aviary.virtualDisplay}:edid/virtual-display.bin"
         #"plymouth.debug"
       ];
       kernel.sysctl = {
@@ -59,7 +61,6 @@ in {
         "net.core.netdev_max_backlog" = 10000;
       };
       loader.timeout = mkForce 0;
-      initrd.verbose = false;
 
       plymouth = {
         enable = true;
@@ -147,7 +148,10 @@ in {
     hardware = {
       uinput.enable = true; # Required for Sunshine remote inputs
       display = {
-        outputs."${config.aviary.virtualDisplay}".edid = "virtual-display.bin";
+        outputs."${config.aviary.virtualDisplay}" ={
+          edid = "virtual-display.bin";
+          mode = "d";
+        };
         edid.packages = [
           # from https://edid.build
           (pkgs.runCommand "edid-virtual-display" { } ''
@@ -201,6 +205,36 @@ in {
           env = { };
           apps = [
             {
+              name = "Desktop TEST";
+              image-path = "desktop.png";
+              prep-cmd = [
+                {
+                  do = "doas systemctl start vdiplay-power@on.service";
+                  undo = "doas systemctl start vdiplay-power@off.service";
+                }
+                {
+                  do = "niri msg output ${config.aviary.virtualDisplay} on";
+                  undo = "niri msg output ${config.aviary.virtualDisplay} off";
+                }
+                {
+                  do = "niri msg output eDP-1 off";
+                  undo = "niri msg output eDP-1 on";
+                }
+                {
+                  do = "niri msg output DP-1 off";
+                  undo = "niri msg output DP-1 on";
+                }
+                {
+                  do = "niri msg output DP-2 off";
+                  undo = "niri msg output DP-2 on";
+                }
+                {
+                  do = "niri msg output HDMI-A-1 off";
+                  undo = "niri msg output HDMI-A-1 on";
+                }
+              ];
+            }
+            {
               name = "Desktop";
               image-path = "desktop.png";
             }
@@ -238,6 +272,31 @@ in {
     systemd.shutdownRamfs.enable = false;
 
     systemd.network.wait-online.enable = false; # Disabled for NetworkManager
+
+    systemd.services."vdisplay-power@" = {
+      description = "Turn virtual display %i";
+      serviceConfig = {
+        Type = "oneshot";
+        ExecStart = "${vDisplayPowerExecStart} ${config.aviary.virtualDisplay} %i";
+      };
+    };
+
+    security.doas.extraRules = [
+      {
+        users = [ config.aviary.primaryGid ];
+        runAs = "root";
+        cmd = "systemctl";
+        args = [ "start" "vdisplay-power@on.service" ];
+        noPass = true;
+      }
+      {
+        users = [ config.aviary.primaryGid ];
+        runAs = "root";
+        cmd = "systemctl";
+        args = [ "start" "vdisplay-power@off.service" ];
+        noPass = true;
+      }
+    ];
 
     systemd.user.services = {
       "add-flathub-remote" = {
