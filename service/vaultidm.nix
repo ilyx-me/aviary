@@ -371,7 +371,7 @@ in
           resolved.enable = true;
 
           kanidm = {
-            package = pkgs.kanidmWithSecretProvisioning_1_11;
+            package = config.services.kanidm.package;
             provision = {
               enable = true;
               systems.oauth2."vaultwarden" = {
