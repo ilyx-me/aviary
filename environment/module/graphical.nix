@@ -129,7 +129,6 @@ in {
         gst_all_1.gst-plugins-bad
         gst_all_1.gst-plugins-ugly
         gst_all_1.gst-libav
-        gst_all_1.gst-vaapi
         heroic
         inotify-tools
         libnotify
@@ -156,7 +155,6 @@ in {
           gst_all_1.gst-plugins-bad
           gst_all_1.gst-plugins-ugly
           gst_all_1.gst-libav
-          gst_all_1.gst_vaapi
         ]);
       };
 
@@ -231,28 +229,16 @@ in {
               image-path = "desktop.png";
               prep-cmd = [
                 {
-                  do = "doas systemctl start vdiplay-power@on.service";
-                  undo = "doas systemctl start vdiplay-power@off.service";
+                  do = "doas systemctl start vdisplay-power@on.service";
+                  undo = "doas systemctl start vdisplay-power@off.service";
+                }
+                {
+                  do = "sleep 3";
+                  undo = "sleep 3";
                 }
                 {
                   do = "niri msg output ${config.aviary.virtualDisplay} on";
                   undo = "niri msg output ${config.aviary.virtualDisplay} off";
-                }
-                {
-                  do = "niri msg output eDP-1 off";
-                  undo = "niri msg output eDP-1 on";
-                }
-                {
-                  do = "niri msg output DP-1 off";
-                  undo = "niri msg output DP-1 on";
-                }
-                {
-                  do = "niri msg output DP-2 off";
-                  undo = "niri msg output DP-2 on";
-                }
-                {
-                  do = "niri msg output HDMI-A-1 off";
-                  undo = "niri msg output HDMI-A-1 on";
                 }
               ];
             }
