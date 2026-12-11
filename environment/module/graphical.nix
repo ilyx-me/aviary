@@ -123,6 +123,14 @@ in {
         ghostty
         gnome-disk-utility
         gnome-text-editor
+        gst_all_1.gstreamer
+        gst_all_1.gst-plugins-base
+        gst_all_1.gst-plugins-good
+        gst_all_1.gst-plugins-bad
+        gst_all_1.gst-plugins-ugly
+        gst_all_1.gst-libav
+        gst_all_1.gst-vaapi
+        heroic
         inotify-tools
         libnotify
         loupe
@@ -136,7 +144,21 @@ in {
       ];
 
       pathsToLink = [ "/share/nautilus-python/extensions" ];
-      sessionVariables.NAUTILUS_4_EXTENSION_DIR = mkForce "${pkgs.nautilus-python}/lib/nautilus/extensions-4";
+
+      sessionVariables = {
+        NAUTILUS_4_EXTENSION_DIR = mkForce "${pkgs.nautilus-python}/lib/nautilus/extensions-4";
+
+        # Allow clapper to discover gst plugins
+        GST_PLUGIN_SYSTEM_PATH_1_0 = lib.makeSearchPathOutput "lib" "lib/gstreamer-1.0" (with pkgs; [
+          gst_all_1.gstreamer
+          gst_all_1.gst-plugins-base
+          gst_all_1.gst-plugins-good
+          gst_all_1.gst-plugins-bad
+          gst_all_1.gst-plugins-ugly
+          gst_all_1.gst-libav
+          gst_all_1.gst_vaapi
+        ]);
+      };
 
       persistence."/persist".directories = [
         "/etc/NetworkManager/system-connections"

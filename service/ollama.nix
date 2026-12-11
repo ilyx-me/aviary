@@ -212,7 +212,7 @@ in
               OLLAMA_KV_CACHE_TYPE = "q4_0";
               OLLAMA_FLASH_ATTENTION = "1";
             };
-            models = "/srv/models";
+            modelsDir = "/srv/models";
           };
         };
       };

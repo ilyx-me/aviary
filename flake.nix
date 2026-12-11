@@ -324,7 +324,7 @@
             specialArgs = { inherit inputs; };
             modules = [
               self.nixosModules.bootstrap
-              inputs.hermes-agent.nixosModules.default
+              #inputs.hermes-agent.nixosModules.default
               ./environment/module/graphical.nix
               ./environment/module/niri.nix
               ./system/module/part/default.nix
