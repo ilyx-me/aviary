@@ -26,7 +26,6 @@ in
     virtualisation = {
       useEFIBoot = true;
       useBootLoader = true;
-      useSecureBoot = true;
     };
 
     boot.lanzaboote.autoEnrollKeys.autoReboot = lib.mkVMOverride false;

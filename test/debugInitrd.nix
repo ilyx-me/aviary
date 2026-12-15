@@ -20,8 +20,6 @@ in
 
     testing.initrdBackdoor = true;
 
-    boot.initrd.systemd.enable = true;
-
     users.groups."admins" = { };
     users.users."999".group = "admins";
     users.users."999".isSystemUser = true;
