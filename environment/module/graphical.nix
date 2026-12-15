@@ -233,10 +233,6 @@ in {
                   undo = "doas systemctl start vdisplay-power@off.service";
                 }
                 {
-                  do = "sleep 3";
-                  undo = "sleep 3";
-                }
-                {
                   do = "niri msg output ${config.aviary.virtualDisplay} on";
                   undo = "niri msg output ${config.aviary.virtualDisplay} off";
                 }
