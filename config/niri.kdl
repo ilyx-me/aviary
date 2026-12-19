@@ -39,7 +39,6 @@ input {
 }
 
 output "The Linux Foundation Virtual Disp Unknown" {
-    off
     mode "1920x1080@60.000"
     scale 1.0
     position x=0 y=-10800

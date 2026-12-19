@@ -24,6 +24,10 @@ let
     readFile ../../script/systemd/vdisplay-power.sh
   );
 
+  vDisplayAutoExecStart = writeShellScript "vdisplay-auto.sh" (
+    readFile ../../script/systemd/vdisplay-auto.sh
+  );
+
   addFlathubRemoteExecStart = writeShellScript "add-flathub-remote.sh" (
     readFile ../../script/systemd/addFlathubRemote.sh
   );
@@ -99,6 +103,10 @@ in {
         };
       };
     };
+
+    services.udev.extraRules = ''
+      ACTION=="change", SUBSYSTEM=="drm", KERNEL=="card[0-9]*", RUN+="/run/current-system/systemd/bin/systemctl start vdisplay-auto.service"
+    '';
 
     networking = {
       wireless.enable = true;
@@ -232,10 +240,6 @@ in {
                   do = "doas systemctl start vdisplay-power@on.service";
                   undo = "doas systemctl start vdisplay-power@off.service";
                 }
-                {
-                  do = "niri msg output ${config.aviary.virtualDisplay} on";
-                  undo = "niri msg output ${config.aviary.virtualDisplay} off";
-                }
               ];
             }
             {
@@ -277,11 +281,21 @@ in {
 
     systemd.network.wait-online.enable = false; # Disabled for NetworkManager
 
-    systemd.services."vdisplay-power@" = {
-      description = "Turn virtual display %i";
-      serviceConfig = {
-        Type = "oneshot";
-        ExecStart = "${vDisplayPowerExecStart} ${config.aviary.virtualDisplay} %i";
+    systemd.services = {
+      "vdisplay-power@" = {
+        description = "Turn virtual display %i";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${vDisplayPowerExecStart} ${config.aviary.virtualDisplay} %i";
+        };
+      };
+      "vdisplay-auto" = {
+        description = "Enable virtual display when no physical display is connected";
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${vDisplayAutoExecStart} ${config.aviary.virtualDisplay}";
+        };
       };
     };
 

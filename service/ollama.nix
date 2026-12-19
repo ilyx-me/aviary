@@ -211,6 +211,10 @@ in
               OLLAMA_CONTEXT_LENGTH = "97280";
               OLLAMA_KV_CACHE_TYPE = "q4_0";
               OLLAMA_FLASH_ATTENTION = "1";
+
+              # 26.11 GPU detection regression?
+              # cuda_v13/libggml-cuda.so can't find libggml-base.so.0 one directory up
+              LD_LIBRARY_PATH = "${pkgs.ollama-cuda}/lib/ollama";
             };
             modelsDir = "/srv/models";
           };
