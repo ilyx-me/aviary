@@ -166,11 +166,11 @@
         "uv2nix": "uv2nix"
       },
       "locked": {
-        "lastModified": 1797659302,
-        "narHash": "sha256-yuTx2Ye5a1YmQEkc/qTcC8Cf58inhhLDjpKhzFkdfb4=",
+        "lastModified": 1797747129,
+        "narHash": "sha256-DL5tZj2uwmX7B0kcQRs6EG4Dm5DO8W/OKRV7n7Q30vI=",
         "owner": "NousResearch",
         "repo": "hermes-agent",
-        "rev": "62d8d8523fc091b4e6c6458f672d04248b8a4690",
+        "rev": "816fd70dded955eb797c3c5f7e07e1df6f7a37c2",
         "type": "github"
       },
       "original": {
@@ -304,11 +304,11 @@
         "systems": "systems"
       },
       "locked": {
-        "lastModified": 1797655726,
-        "narHash": "sha256-S8yjC8WbtQ7WjpmK/CESab7bcPfTArRPh5tThv2RN00=",
+        "lastModified": 1797741502,
+        "narHash": "sha256-SyKCDuYGzM50buOTN7E5lTBCG/o9ZfNX0AWGad1O0m0=",
         "owner": "Infinidoge",
         "repo": "nix-minecraft",
-        "rev": "7696b3bb7beb5c19386679811cd1a318a62fac39",
+        "rev": "677adc1efe5da190dc3206ee21f05c13cf72cc59",
         "type": "github"
       },
       "original": {
@@ -408,11 +408,11 @@
     },
     "nixpkgs_6": {
       "locked": {
-        "lastModified": 1797538450,
-        "narHash": "sha256-L+QR2/Mrnz3s/osFfYnHwhWvRuLm4gRwi0CdcWtnN8Y=",
+        "lastModified": 1797719385,
+        "narHash": "sha256-UgwRsfGoNoMjKFOyAY/xWPsF2XcxUUAt54h///W4ceU=",
         "owner": "nixos",
         "repo": "nixpkgs",
-        "rev": "d33083e70a19ddc785e800fe616d5458c4651efb",
+        "rev": "278fc0985ac9e8660f513971a9192699f0b63dd1",
         "type": "github"
       },
       "original": {
@@ -575,11 +575,11 @@
     "secrets": {
       "flake": false,
       "locked": {
-        "lastModified": 1796408160,
-        "narHash": "sha256-ejwt1s+66hB78mg0A9pTxBhGJ1YXrZx09KDzDIMVIhQ=",
+        "lastModified": 1797711115,
+        "narHash": "sha256-hDGFveAQh7OooOk/h5231NltE4eVqjgFGqZL+g8Cn80=",
         "ref": "refs/heads/main",
-        "rev": "24e16f80c6f506fd9f8d67e5a29b34c44145df86",
-        "revCount": 38,
+        "rev": "48db83c0f3a6aa4124f895d7bd13cac7f82184ec",
+        "revCount": 40,
         "type": "git",
         "url": "ssh://git@github.com/ilyx-me/aviarySecrets.git"
       },
