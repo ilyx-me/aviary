@@ -114,6 +114,7 @@
                 max-players = 10;
                 white-list = true;
                 online-mode = true;
+                spawn-protection = 0;
                 view-distance = 24;
                 level-seed = "7565202949052331104";
               };
@@ -122,6 +123,8 @@
                 user00 = "7653dfe3-f373-431a-941d-9cc4a0f192dc";
                 user01 = "00000000-0000-0000-0009-01f5239d7633"; # Use https://cxkes.me/xbox/xuid hex for bedrock names
                 user02 = "6871bcd9-9901-44fb-81e3-2f14ecdefe5f";
+                user03 = "5f9c00d6-86e4-4210-9373-82ad8498c26d";
+                user04 = "6280d57c-7aa0-4caf-bec4-906c7231e7e6";
               };
               operators = {
                 user00 = {
